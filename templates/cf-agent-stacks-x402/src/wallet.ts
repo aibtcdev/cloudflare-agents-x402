@@ -1,5 +1,5 @@
 import { privateKeyToAddress, randomPrivateKey } from "@stacks/transactions";
-import type { StacksNetworkName } from "@aibtc/x402-stacks-agents";
+import { TOKEN_CONTRACTS, type StacksNetworkName } from "@aibtc/x402-stacks-agents";
 
 type Sql = <T = Record<string, string | number | boolean | null>>(
   strings: TemplateStringsArray,
@@ -110,28 +110,32 @@ export class AgentWallet {
   }
 
   /**
-   * Next nonce from the chain. Hiro's possible_next_nonce includes mempool
-   * transactions, so a broadcast payment is counted as soon as it's accepted,
-   * and a payment that was refused before broadcast leaves no gap.
+   * Next nonce from the chain. Hiro's v3 next_nonce counts mempool
+   * transactions (it matches v1's possible_next_nonce), so a broadcast payment
+   * is counted as soon as it's accepted, and a payment that was refused before
+   * broadcast leaves no gap. v3 route: Hiro is retiring /extended/v1, which
+   * returns 410 Gone at the sunset.
    */
   async nextNonce(address: string): Promise<bigint> {
-    const res = await fetch(`${HIRO[this.network]}/extended/v1/address/${address}/nonces`);
+    const res = await fetch(`${HIRO[this.network]}/extended/v3/principals/${address}/nonces`);
     if (!res.ok) throw new Error(`Nonce lookup failed: ${res.status}`);
-    const { possible_next_nonce } = (await res.json()) as { possible_next_nonce: number };
-    return BigInt(possible_next_nonce);
+    const { next_nonce } = (await res.json()) as { next_nonce: number };
+    return BigInt(next_nonce);
   }
 
-  /** STX and sBTC balances from the Hiro API. */
+  /** STX and sBTC balances from the Hiro API (v3 principal routes). */
   async balances(address: string): Promise<{ stx: string; sbtcSats: string }> {
-    const res = await fetch(`${HIRO[this.network]}/extended/v1/address/${address}/balances`);
-    if (!res.ok) throw new Error(`Balance lookup failed: ${res.status}`);
-    const d = (await res.json()) as {
-      stx: { balance: string };
-      fungible_tokens: Record<string, { balance: string }>;
-    };
-    const sbtc = Object.entries(d.fungible_tokens ?? {}).find(([k]) =>
-      k.endsWith(".sbtc-token::sbtc-token")
-    );
-    return { stx: d.stx.balance, sbtcSats: sbtc?.[1].balance ?? "0" };
+    const sbtc = TOKEN_CONTRACTS[this.network].sBTC;
+    const asset = `${sbtc.address}.${sbtc.name}::${sbtc.assetName}`;
+    const base = `${HIRO[this.network]}/extended/v3/principals/${address}/balances`;
+    const [stxRes, sbtcRes] = await Promise.all([
+      fetch(`${base}/stx`),
+      fetch(`${base}/ft/${asset}`)
+    ]);
+    if (!stxRes.ok) throw new Error(`Balance lookup failed: ${stxRes.status}`);
+    if (!sbtcRes.ok) throw new Error(`Balance lookup failed: ${sbtcRes.status}`);
+    const stx = (await stxRes.json()) as { balance: string };
+    const ft = (await sbtcRes.json()) as { balance: string };
+    return { stx: stx.balance, sbtcSats: ft.balance ?? "0" };
   }
 }
