@@ -4,6 +4,8 @@
 interface TemplateSecrets {
   // Optional: only the paying StacksAgent needs it. Receiving payments needs just PAY_TO.
   WALLET_KEK?: string;
+  // Required with WALLET_KEK: bearer token for /agent/* and /agents/* (see requireAgentKey in server.ts).
+  AGENT_API_KEY?: string;
   PAYER_PRIVATE_KEY?: string;
 }
 interface Env extends TemplateSecrets {}
