@@ -14,7 +14,7 @@
     "@modelcontextprotocol/sdk": "1.32.2",
     "@stacks/transactions": "^7.6.0",
     "agents": "^0.33.0",
-    "hono": "^4.0.0",
+    "hono": "^4.13.16",
     "zod": "^4.0.0"
   },
   "devDependencies": {
