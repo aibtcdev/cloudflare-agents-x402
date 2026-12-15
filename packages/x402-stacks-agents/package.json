@@ -60,7 +60,7 @@
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "hono": "^4.13.12",
+    "hono": "^4.13.16",
     "typescript": "^5.9.0",
     "vitest": "^3.2.0",
     "zod": "^4.0.0"
